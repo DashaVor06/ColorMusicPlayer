@@ -124,20 +124,20 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="ColorMusicPlayer.h" />
-    <ClInclude Include="framework.h" />
-    <ClInclude Include="Resource.h" />
-    <ClInclude Include="targetver.h" />
+    <ClInclude Include="Src\ColorMusicPlayer.h" />
+    <ClInclude Include="Src\framework.h" />
+    <ClInclude Include="Src\Resource.h" />
+    <ClInclude Include="Src\targetver.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="ColorMusicPlayer.c" />
+    <ClCompile Include="Src\ColorMusicPlayer.c" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="ColorMusicPlayer.rc" />
+    <ResourceCompile Include="Src\ColorMusicPlayer.rc" />
   </ItemGroup>
   <ItemGroup>
-    <Image Include="ColorMusicPlayer.ico" />
-    <Image Include="small.ico" />
+    <Image Include="Resources\ColorMusicPlayer.ico" />
+    <Image Include="Resources\small.ico" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
