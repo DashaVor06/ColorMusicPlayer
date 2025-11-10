@@ -107,6 +107,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -124,12 +125,14 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Analyzer.h" />
     <ClInclude Include="Src\ColorMusicPlayer.h" />
     <ClInclude Include="Src\framework.h" />
     <ClInclude Include="Src\Resource.h" />
     <ClInclude Include="Src\targetver.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Analyzer.c" />
     <ClCompile Include="Src\ColorMusicPlayer.c" />
   </ItemGroup>
   <ItemGroup>

@@ -1,92 +1,102 @@
 ﻿#include <windows.h>
 #include <stdio.h>
 #include <math.h>
+#include "Analyzer.h"
+#pragma comment(lib, "winmm.lib")
 
-#pragma pack(push, 1)
-struct WAVHEADER
+HACCEL hAccel = NULL;
+LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
+int windowWidth = 560, windowHeight = 210;
+
+//PlaySoundA("Resources/aplodismentyi.wav", NULL, SND_FILENAME | SND_ASYNC);
+
+int APIENTRY WinMain(HINSTANCE hInstance,
+    HINSTANCE hPrevInstance,
+    LPSTR    lpCmdLine,
+    int       iCmdShow)
 {
-    char chunkId[4];
-    unsigned long chunkSize;
-    char format[4];
-    char subchunk1Id[4];
-    unsigned long subchunk1Size;
-    unsigned short audioFormat;
-    unsigned short numChannels;
-    unsigned long sampleRate;
-    unsigned long byteRate;
-    unsigned short blockAlign;
-    unsigned short bitsPerSample;
-    char subchunk2Id[4];
-    unsigned long subchunk2Size;
-};
-#pragma pack(pop)
+    WNDCLASSEX wcex;
+    HWND hwnd;
+    MSG msg;
 
-// Функция для чтения и анализа WAV файла
-void AnalyzeWavFile(void)
-{
-    FILE* file;
-    errno_t err;
-    err = fopen_s(&file, "aplodismentyi.wav", "rb");
-    if (err)
-    {
-        MessageBox(NULL, L"Failed to open file aplodismentyi.wav", L"Error", MB_OK | MB_ICONERROR);
-        return;
+    wcex.cbSize = sizeof(WNDCLASSEX);
+    wcex.style = CS_HREDRAW | CS_VREDRAW;
+    wcex.lpfnWndProc = WndProc;
+    wcex.cbClsExtra = 0;
+    wcex.cbWndExtra = 0;
+    wcex.hInstance = hInstance;
+    wcex.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    wcex.hIconSm = LoadIcon(NULL, IDI_APPLICATION);
+    wcex.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wcex.hbrBackground = (HBRUSH)GetStockObject(WHITE_BRUSH);
+    wcex.lpszMenuName = NULL;
+    wcex.lpszClassName = L"Lab3";
+
+    if (!RegisterClassEx(&wcex)) {
+        MessageBox(NULL, L"Ошибка регистрации класса окна!",
+            L"Ошибка", MB_ICONERROR);
+        return 0;
     }
 
-    struct WAVHEADER header;
-    size_t bytesRead = fread(&header, 1, sizeof(header), file);
-    if (bytesRead != sizeof(header))
+    ACCEL accelTable[] = {
+        {FVIRTKEY | FCONTROL , 'Q', 1},
+    };
+    hAccel = CreateAcceleratorTable(accelTable, sizeof(accelTable) / sizeof(ACCEL));
+
+    int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+    int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+
+    int x = (screenWidth - windowWidth) / 2;
+    int y = (screenHeight - windowHeight) / 2;
+
+    hwnd = CreateWindow(
+        L"Lab3",
+        L"Редактор реестра",
+        WS_OVERLAPPEDWINDOW,
+        x, y,
+        windowWidth, windowHeight,
+        NULL,
+        NULL,
+        hInstance,
+        NULL
+    );
+
+    ShowWindow(hwnd, iCmdShow);
+    UpdateWindow(hwnd);
+
+    while (GetMessage(&msg, NULL, 0, 0))
     {
-        MessageBox(NULL, L"Error reading WAV header", L"Error", MB_OK | MB_ICONERROR);
-        fclose(file);
-        return;
+        if (!TranslateAccelerator(hwnd, hAccel, &msg)) {
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
+        }
     }
-
-    // Проверка WAV файла
-    if (header.chunkId[0] != 'R' || header.chunkId[1] != 'I' ||
-        header.chunkId[2] != 'F' || header.chunkId[3] != 'F' ||
-        header.format[0] != 'W' || header.format[1] != 'A' ||
-        header.format[2] != 'V' || header.format[3] != 'E')
-    {
-        MessageBox(NULL, L"Invalid WAV file format", L"Error", MB_OK | MB_ICONERROR);
-        fclose(file);
-        return;
-    }
-
-    // Формируем информацию о файле
-    char info[512];
-    float fDurationSeconds = 1.f * header.subchunk2Size / (header.bitsPerSample / 8) / header.numChannels / header.sampleRate;
-    int iDurationMinutes = (int)floor(fDurationSeconds) / 60;
-    fDurationSeconds = fDurationSeconds - (iDurationMinutes * 60);
-
-    snprintf(info, sizeof(info),
-        "WAV File Analysis:\n\n"
-        "Sample rate: %lu Hz\n"
-        "Channels: %u\n"
-        "Bits per sample: %u\n"
-        "Duration: %02d:%02.0f\n\n"
-        "File size: %lu bytes\n"
-        "Audio format: %s",
-        header.sampleRate,
-        header.numChannels,
-        header.bitsPerSample,
-        iDurationMinutes, fDurationSeconds,
-        header.chunkSize + 8,
-        header.audioFormat == 1 ? "PCM" : "Compressed");
-
-    // Конвертируем в wide string для MessageBox
-    wchar_t winfo[1024];
-    MultiByteToWideChar(CP_UTF8, 0, info, -1, winfo, sizeof(winfo) / sizeof(winfo[0]));
-
-    MessageBox(NULL, winfo, L"WAV File Information", MB_OK | MB_ICONINFORMATION);
-    fclose(file);
+    return (int)msg.wParam;
 }
 
-// Точка входа Windows приложения
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
+LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    // Анализируем WAV файл
-    AnalyzeWavFile();
-
+    switch (message)
+    {
+    case WM_CREATE: {
+    
+    }
+    case WM_COMMAND: {
+        
+    }
+    case WM_PAINT:
+    {
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(hWnd, &ps);
+        EndPaint(hWnd, &ps);
+        break;
+    }
+    case WM_DESTROY: {
+        PostQuitMessage(0);
+        break;
+    }
+    default:
+        return DefWindowProc(hWnd, message, wParam, lParam);
+    }
     return 0;
 }
