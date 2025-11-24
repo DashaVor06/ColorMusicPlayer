@@ -125,18 +125,22 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="Analyzer.h" />
-    <ClInclude Include="Src\ColorMusicPlayer.h" />
+    <ClInclude Include="Src\Analyzer\Analyzer.h" />
+    <ClInclude Include="Src\ColorMusicPlayer\ColorMusicPlayer.h" />
+    <ClInclude Include="Src\Complex\ComplexNumbers.h" />
     <ClInclude Include="Src\framework.h" />
+    <ClInclude Include="Src\JustToTry\Try.h" />
     <ClInclude Include="Src\Resource.h" />
     <ClInclude Include="Src\targetver.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Analyzer.c" />
-    <ClCompile Include="Src\ColorMusicPlayer.c" />
+    <ClCompile Include="Src\Analyzer\Analyzer.c" />
+    <ClCompile Include="Src\ColorMusicPlayer\ColorMusicPlayer.c" />
+    <ClCompile Include="Src\Complex\ComplexNumbers.c" />
+    <ClCompile Include="Src\JustToTry\Try.c" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="Src\ColorMusicPlayer.rc" />
+    <ResourceCompile Include="Src\ColorMusicPlayer\ColorMusicPlayer.rc" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="Resources\ColorMusicPlayer.ico" />

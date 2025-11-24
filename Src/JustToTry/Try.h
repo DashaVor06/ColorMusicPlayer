@@ -1,4 +1,6 @@
 #pragma once
+#include <windows.h>
+#include <stdio.h>
 
 #pragma pack(push, 1)
 struct WAVHEADER
@@ -20,3 +22,5 @@ struct WAVHEADER
 #pragma pack(pop)
 
 void AnalyzeWavFile(void);
+
+void DrawVisualizer(HDC hdc);
