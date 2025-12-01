@@ -1,5 +1,8 @@
 #include "ComplexNumbers.h"
 
+#include "../Data/Data.h"
+#include <math.h>
+
 ComplexFloat complex_create(float real, float imag) {
     ComplexFloat result = { real, imag };
     return result;

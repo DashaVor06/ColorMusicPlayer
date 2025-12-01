@@ -128,8 +128,10 @@
     <ClInclude Include="Src\Analyzer\Analyzer.h" />
     <ClInclude Include="Src\ColorMusicPlayer\ColorMusicPlayer.h" />
     <ClInclude Include="Src\Complex\ComplexNumbers.h" />
+    <ClInclude Include="Src\Data\Data.h" />
     <ClInclude Include="Src\framework.h" />
     <ClInclude Include="Src\JustToTry\Try.h" />
+    <ClInclude Include="Src\Loader\Loader.h" />
     <ClInclude Include="Src\Resource.h" />
     <ClInclude Include="Src\targetver.h" />
   </ItemGroup>
@@ -137,7 +139,9 @@
     <ClCompile Include="Src\Analyzer\Analyzer.c" />
     <ClCompile Include="Src\ColorMusicPlayer\ColorMusicPlayer.c" />
     <ClCompile Include="Src\Complex\ComplexNumbers.c" />
+    <ClCompile Include="Src\Data\Datac.c" />
     <ClCompile Include="Src\JustToTry\Try.c" />
+    <ClCompile Include="Src\Loader\Loader.c" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Src\ColorMusicPlayer\ColorMusicPlayer.rc" />

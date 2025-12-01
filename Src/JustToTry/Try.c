@@ -1,5 +1,7 @@
 #include "Try.h"
 
+#include <math.h>
+
 // Функция для чтения и анализа WAV файла
 void AnalyzeWavFile(void)
 {

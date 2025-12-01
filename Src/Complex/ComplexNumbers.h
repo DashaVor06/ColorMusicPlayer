@@ -1,11 +1,5 @@
 #pragma once
-#include <Windows.h>
-#include <math.h>
-
-typedef struct {
-    float real;
-    float imag;
-} ComplexFloat;
+#include "../Data/Data.h"
 
 ComplexFloat complex_create(float real, float imag);
 ComplexFloat complex_add(ComplexFloat a, ComplexFloat b);
