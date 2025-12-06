@@ -5,19 +5,34 @@
 #define ID_PLAY        1002
 #define ID_STOP        1003
 #define ID_EXIT        1004
+#define ID_SETTINGS    1005
+
+#define IDC_SPIN       1006
+#define IDC_EDIT       1007
+#define IDC_BUTTON_OK  1008
 
 #define BUFFER_SIZE 4096
 #define FFT_SIZE 2048
 
+#define MIN_BANDS 5
+#define MAX_BANDS 20
+
+#define MIN_WIDTH 660
+#define MIN_HEIGHT 860
+
+#define WIDTH_OFFSET 20
+
 extern int BANDS;
 extern int BAR_WIDTH;
 extern int BAR_SPACING;
-extern int MAX_HEIGHT;
+extern int maxBarHeight;
 
 extern int* barHeightsLeft;
 extern int* barHeightsRight;
 extern int* targetHeightsLeft;
 extern int* targetHeightsRight;
+extern int* bandBounds;
+extern int* bandBoundsHz;
 
 extern float fftInput[FFT_SIZE];
 extern float fftOutput[FFT_SIZE / 2];
@@ -34,6 +49,10 @@ extern WORD channels;
 extern HACCEL hAccel;
 extern HWND hStatusBar;
 extern int windowWidth, windowHeight;
+extern int settingsWindowWidth, settingsWindowHeight;
+
+extern HWND hEdit, hSpin;
+extern HFONT hFont;
 
 extern BOOL isPlaying;
 extern BOOL isForcedClose;

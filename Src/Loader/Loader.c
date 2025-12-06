@@ -2,7 +2,7 @@
 
 #include "../Data/Data.h"
 #include "../Analyzer/Analyzer.h"
-#include "../ColorMusicPlayer/ColorMusicPlayer.h"
+#include "../ColorMusicPlayerWnd/ColorMusicPlayer.h"
 #include <stdio.h>
 #include <math.h>
 

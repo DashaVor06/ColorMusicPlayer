@@ -2,7 +2,7 @@
 
 #include "../Data/Data.h"
 #include "../Complex/ComplexNumbers.h"
-#include "../ColorMusicPlayer/ColorMusicPlayer.h"
+#include "../ColorMusicPlayerWnd/ColorMusicPlayer.h"
 #include "../Loader/Loader.h"
 
 #include <math.h>
@@ -17,11 +17,11 @@ void UpdateBars(void) {
     for (int i = 0; i < BANDS; i++) {
         barHeightsLeft[i] = targetHeightsLeft[i];
         if (barHeightsLeft[i] < 0) barHeightsLeft[i] = 0;
-        else if (barHeightsLeft[i] > MAX_HEIGHT) barHeightsLeft[i] = MAX_HEIGHT;
+        else if (barHeightsLeft[i] > maxBarHeight) barHeightsLeft[i] = maxBarHeight;
 
         barHeightsRight[i] = targetHeightsRight[i];
         if (barHeightsRight[i] < 0) barHeightsRight[i] = 0;
-        else if (barHeightsRight[i] > MAX_HEIGHT) barHeightsRight[i] = MAX_HEIGHT;
+        else if (barHeightsRight[i] > maxBarHeight) barHeightsRight[i] = maxBarHeight;
     }
 }
 
@@ -29,16 +29,11 @@ void CalculateBandHeights(float* fftData, int* targetHeights) {
     float *bandEnergy = (float*)calloc(BANDS, sizeof(float));
     int *bandCounts = (int*)calloc(BANDS, sizeof(int));
 
-    int *bandBounds = (int*)calloc(BANDS + 1, sizeof(int));
-    if (bandBounds == NULL) {
+    if (!bandEnergy || !bandCounts) {
+        free(bandEnergy);
+        free(bandCounts);
         return;
     }
-    bandBounds[0] = 0;
-    bandBounds[1] = 10;
-    bandBounds[2] = 50;
-    bandBounds[3] = 200;
-    bandBounds[4] = 800;
-    bandBounds[5] = FFT_SIZE / 2;
 
     for (int i = 0; i < FFT_SIZE / 2; i++) {
         for (int band = 0; band < BANDS; band++) {
@@ -59,17 +54,16 @@ void CalculateBandHeights(float* fftData, int* targetHeights) {
             }
             float ratio = energy / maxEnergy;
 
-            targetHeights[i] = (int)(ratio * MAX_HEIGHT);
+            targetHeights[i] = (int)(ratio * maxBarHeight);
 
             if (targetHeights[i] < 0) targetHeights[i] = 0;
-            if (targetHeights[i] > MAX_HEIGHT) targetHeights[i] = MAX_HEIGHT;
+            if (targetHeights[i] > maxBarHeight) targetHeights[i] = maxBarHeight;
         }
         else {
             targetHeights[i] = 0;
         }
     }
 
-    free(bandBounds);
     free(bandCounts);
     free(bandEnergy);
 }
@@ -214,7 +208,7 @@ void CALLBACK WaveOutProc(HWAVEOUT hwo, UINT uMsg, DWORD_PTR dwInstance, DWORD_P
         }
 
         if (currentPosition >= audioDataSize) {
-            isPlaying = FALSE;
+            StopPlayback();
             return;
         }
 
