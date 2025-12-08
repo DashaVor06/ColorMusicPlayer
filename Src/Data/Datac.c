@@ -40,6 +40,16 @@ float maxEnergy = 0;
 float rms = 0;
 float pickAmplitude = 0;
 
+WCHAR strFileName[MAX_PATH] = { 0 };
+
+HKEY hCurrUser = HKEY_CURRENT_USER;
+const wchar_t* path = L"SOFTWARE\\ColorMusicPlayer";
+
+//params
+const wchar_t* paramBands = L"Bars";
+extern const wchar_t* paramWidth = L"Width";
+extern const wchar_t* paramHeight = L"Height";
+
 void InitializeArrays(int size) {
     free(barHeightsLeft);
     free(barHeightsRight);
@@ -71,4 +81,16 @@ void InitializeArrays(int size) {
     for (int i = 0; i <= BANDS; i++) {
         bandBoundsHz[i] = (int)(bandBounds[i] * sampleRate / FFT_SIZE);
     }
+}
+
+void DeleteObjects() {
+
+    free(barHeightsLeft);
+    free(barHeightsRight);
+    free(targetHeightsLeft);
+    free(targetHeightsRight);
+    free(bandBounds);
+
+    DeleteObject(hFont);
+
 }

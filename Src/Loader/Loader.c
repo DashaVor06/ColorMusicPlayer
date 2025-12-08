@@ -35,7 +35,27 @@ float FindMaxAmplitudeInAudioData(void) {
     return maxAmplitude;
 }
 
-BOOL LoadAudioFile(LPCWSTR filename) {
+void LoadFile(HWND hWnd, LPCWSTR filename) {
+    if (LoadDataFromFile(filename)) {
+        WCHAR title[MAX_PATH + 50];
+
+        WCHAR* fileNameOnly = wcsrchr(filename, L'\\');
+        if (!fileNameOnly) fileNameOnly = wcsrchr(filename, L'/');
+        if (fileNameOnly) fileNameOnly++;
+        else fileNameOnly = filename;
+
+        wsprintf(title, L"Цветомузыкальный плеер - %s", fileNameOnly);
+
+        SetWindowTextW(hWnd, title);
+        StartPlayback();
+    }
+    else {
+        MessageBoxW(hWnd, L"Не удалось загрузить WAV файл",
+            L"Ошибка", MB_OK | MB_ICONERROR);
+    }
+}
+
+BOOL LoadDataFromFile(LPCWSTR filename) {
     CleanupAudio();
 
     FILE* file = _wfopen(filename, L"rb");

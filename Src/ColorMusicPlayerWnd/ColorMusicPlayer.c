@@ -6,36 +6,23 @@
 #include "../Analyzer/Analyzer.h"
 #include "../Loader/Loader.h"
 #include "../SettingsWnd/Settings.h"
+#include "../Drawer/Drawer.h"
+#include "../Registry/Registry.h"
 
 #include <commctrl.h>
 #include <stdio.h>
 #include <math.h>
 #include <mmsystem.h>
 #include <stdlib.h>
+#include <shellapi.h>
+#include <shlwapi.h>  
 
 #pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "shlwapi.lib")
 
-void CreateMyFont(int size) {
-    HDC hdc = GetDC(NULL);
-    int logPixels = GetDeviceCaps(hdc, LOGPIXELSY);
-    ReleaseDC(NULL, hdc);
-
-    hFont = CreateFont(
-        -MulDiv(size, logPixels, 72),
-        0, 0, 0,
-        FW_NORMAL,                
-        FALSE, FALSE, FALSE,      
-        DEFAULT_CHARSET,
-        OUT_DEFAULT_PRECIS,
-        CLIP_DEFAULT_PRECIS,
-        DEFAULT_QUALITY,
-        DEFAULT_PITCH | FF_DONTCARE,
-        L"Segoe UI"
-    );
-}
-
-void SetSystemFonts(HFONT hFont) {
+/*void SetSystemFonts(HFONT hFont) {
     LOGFONT lf;
     if (!GetObject(hFont, sizeof(LOGFONT), &lf)) {
         return;
@@ -52,13 +39,43 @@ void SetSystemFonts(HFONT hFont) {
         SystemParametersInfo(SPI_SETNONCLIENTMETRICS, sizeof(ncm), &ncm,
             SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
     }
-}
+}*/
 
 int APIENTRY WinMain(HINSTANCE hInstance,
     HINSTANCE hPrevInstance,
     LPSTR    lpCmdLine,
     int       iCmdShow)
 {
+    int argc;
+    LPWSTR* argv;
+
+    argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+
+    if (argv && argc > 1) {
+        for (int i = 1; i < argc; i++) {
+            if (argv[i][0] == L'-' || argv[i][0] == L'/') continue;
+
+            if (PathFileExistsW(argv[i])) {
+                WCHAR* ext = PathFindExtensionW(argv[i]);
+                if (ext && _wcsicmp(ext, L".wav") == 0) {
+                    wcscpy_s(strFileName, MAX_PATH, argv[i]);
+                    break;
+                }
+            }
+        }
+    }
+
+    DWORD temp = 0;
+    if (GetParamFromRegistry(hCurrUser, path, paramBands, &temp)) {
+        BANDS = (int)temp;
+    }
+    if (GetParamFromRegistry(hCurrUser, path, paramWidth, &temp)) {
+        windowWidth = (int)temp;
+    }
+    if (GetParamFromRegistry(hCurrUser, path, paramHeight, &temp)) {
+        windowHeight = (int)temp;
+    }
+
     WNDCLASSEX wcex;
     HWND hwnd;
     MSG msg;
@@ -93,9 +110,22 @@ int APIENTRY WinMain(HINSTANCE hInstance,
     int x = (screenWidth - windowWidth) / 2;
     int y = (screenHeight - windowHeight) / 2;
 
+    WCHAR windowTitle[256];
+    if (strFileName[0]) {
+        WCHAR* fileName = wcsrchr(strFileName, L'\\');
+        if (!fileName) fileName = wcsrchr(strFileName, L'/');
+        if (fileName) fileName++;
+        else fileName = strFileName;
+
+        wsprintf(windowTitle, L"Цветомузыкальный плеер - %s", fileName);
+    }
+    else {
+        wcscpy_s(windowTitle, 256, L"Цветомузыкальный плеер");
+    }
+
     hwnd = CreateWindow(
         L"ColorMusicPlayer",
-        L"Цветомузыкальный плеер",
+        windowTitle,
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         x, y,
         windowWidth, windowHeight,
@@ -105,6 +135,12 @@ int APIENTRY WinMain(HINSTANCE hInstance,
         NULL
     );
 
+    SendMessage(hwnd, WM_SETFONT, (WPARAM)hFont, MAKELPARAM(TRUE, 0));
+    if (strFileName[0]) {
+        PostMessage(hwnd, WM_COMMAND, MAKEWPARAM(ID_OPEN_FILE_FROM_CMD, 0), (LPARAM)strFileName);
+    }
+   
+
     CreateMainMenu(hwnd, hFont);
     hStatusBar = CreateStatusBar(hwnd, hFont);
 
@@ -112,6 +148,8 @@ int APIENTRY WinMain(HINSTANCE hInstance,
     UpdateWindow(hwnd);
 
     SetTimer(hwnd, 1, 50, NULL);
+
+    if (argv) LocalFree(argv);
 
     while (GetMessage(&msg, NULL, 0, 0))
     {
@@ -137,31 +175,6 @@ void CreateMainMenu(HWND hwnd, HFONT hFont) {
     AppendMenu(hMenuBar, MF_POPUP, (UINT_PTR)hFileMenu, L"&Файл");
     AppendMenu(hMenuBar, MF_STRING, ID_SETTINGS, L"&Настройки");
     SetMenu(hwnd, hMenuBar); 
-}
-
-void UpdateStatusBarParts(HWND hwndStatus) {
-    if (!hwndStatus || !IsWindow(hwndStatus)) {
-        return;
-    }
-
-    HWND hwndParent = GetParent(hwndStatus);
-    if (!hwndParent) {
-        return;
-    }
-
-    RECT rcClient;
-    GetClientRect(hwndParent, &rcClient);
-
-    int width = rcClient.right - rcClient.left;
-    int partWidth = width / 5;
-    int parts[5];
-
-    for (int i = 0; i < 4; i++) {
-        parts[i] = (i + 1) * partWidth;
-    }
-    parts[4] = -1;
-
-    SendMessage(hwndStatus, SB_SETPARTS, 5, (LPARAM)parts);
 }
 
 HWND CreateStatusBar(HWND hwnd, HFONT hFont) {
@@ -193,6 +206,32 @@ HWND CreateStatusBar(HWND hwnd, HFONT hFont) {
     return hwndStatus;
 }
 
+void UpdateStatusBarParts(HWND hwndStatus) {
+    if (!hwndStatus || !IsWindow(hwndStatus)) {
+        return;
+    }
+
+    HWND hwndParent = GetParent(hwndStatus);
+    if (!hwndParent) {
+        return;
+    }
+
+    RECT rcClient;
+    GetClientRect(hwndParent, &rcClient);
+
+    int width = rcClient.right - rcClient.left;
+    int partWidth = width / 5;
+    int parts[5];
+
+    for (int i = 0; i < 4; i++) {
+        parts[i] = (i + 1) * partWidth;
+    }
+    parts[4] = -1;
+
+    SendMessage(hwndStatus, SB_SETPARTS, 5, (LPARAM)parts);
+}
+
+
 void ChangeStatusBarValues(WORD channels, DWORD sampleRate, WORD bitsPerSample, float pickAmplitude, float rms) {
     wchar_t buffer[128];
 
@@ -212,129 +251,6 @@ void ChangeStatusBarValues(WORD channels, DWORD sampleRate, WORD bitsPerSample, 
     SendMessage(hStatusBar, SB_SETTEXT, 4, (LPARAM)buffer);
 }
 
-int GetBarHeightForChannel(int band, int channel) {
-    if (channel == 0) {
-        return barHeightsLeft[band];
-    }
-    else {
-        return barHeightsRight[band];
-    }
-}
-
-void FormatFrequencyRange(char* buffer, size_t bufferSize, int freq1Hz, int freq2Hz) {
-    char freq1Str[20], freq2Str[20];
-
-    if (freq1Hz >= 1000) {
-        double freqKHz = freq1Hz / 1000.0;
-        snprintf(freq1Str, sizeof(freq1Str), "%.1f", freqKHz);
-    }
-    else {
-        snprintf(freq1Str, sizeof(freq1Str), "%d", freq1Hz);
-    }
-
-    if (freq2Hz >= 1000) {
-        double freqKHz = freq2Hz / 1000.0;
-        snprintf(freq2Str, sizeof(freq2Str), "%.1f", freqKHz);
-    }
-    else {
-        snprintf(freq2Str, sizeof(freq2Str), "%d", freq2Hz);
-    }
-
-    if (freq1Hz >= 1000 && freq2Hz >= 1000) {
-        snprintf(buffer, bufferSize, "%s-%sк", freq1Str, freq2Str);
-    }
-    else if (freq1Hz < 1000 && freq2Hz < 1000) {
-        snprintf(buffer, bufferSize, "%s-%s", freq1Str, freq2Str);
-    }
-    else {
-        snprintf(buffer, bufferSize, "%d-%d", freq1Hz, freq2Hz);
-    }
-}
-
-void DrawSingleVisualizer(HDC hdc, int x, int y, int width, int height, const char* label, int channel) {
-    HBRUSH bgBrush = CreateSolidBrush(RGB(240, 240, 240));
-    RECT bgRect = { x, y, x + width, y + height };
-    FillRect(hdc, &bgRect, bgBrush);
-    DeleteObject(bgBrush);
-
-    HPEN borderPen = CreatePen(PS_SOLID, 1, RGB(200, 200, 200));
-    HPEN oldPen = SelectObject(hdc, borderPen);
-    SelectObject(hdc, GetStockObject(NULL_BRUSH));
-    Rectangle(hdc, x, y, x + width, y + height);
-    SelectObject(hdc, oldPen);
-    DeleteObject(borderPen);
-
-    SetTextColor(hdc, RGB(0, 0, 0));
-    SetBkMode(hdc, TRANSPARENT);
-    RECT labelRect = { x + 10, y + 5, x + width - 10, y + 25 };
-    DrawTextA(hdc, label, -1, &labelRect, DT_LEFT);
-
-    int BAR_WIDTH = (width - WIDTH_OFFSET * 2 - BAR_SPACING * (BANDS - 1)) / BANDS;
-    int totalBarsWidth = BANDS * BAR_WIDTH + (BANDS - 1) * BAR_SPACING;
-    int startX = x + (width - totalBarsWidth) / 2;
-    int baseY = y + height - 30;
-
-    for (int i = 0; i < BANDS; i++) {
-        int barX = startX + i * (BAR_WIDTH + BAR_SPACING);
-
-        int barHeight = GetBarHeightForChannel(i, channel);
-
-        if (barHeight > 0) {
-            maxBarHeight = height - 60;
-            if (barHeight > maxBarHeight) barHeight = maxBarHeight;
-
-            HBRUSH barBrush = CreateSolidBrush(RGB(100, 255, 100));
-            RECT barRect = { barX, baseY - barHeight, barX + BAR_WIDTH, baseY };
-            FillRect(hdc, &barRect, barBrush);
-            DeleteObject(barBrush);
-        }
-        
-        char text[50];
-        FormatFrequencyRange(text, sizeof(text), bandBoundsHz[i], bandBoundsHz[i + 1]);
-        SetTextColor(hdc, RGB(0, 0, 0));
-        SetBkMode(hdc, TRANSPARENT);
-        RECT textRect = { barX, baseY + 5, barX + BAR_WIDTH, baseY + 25 };
-        DrawTextA(hdc, text, -1, &textRect, DT_CENTER);
-    }
-}
-
-void DrawVisualizer(HDC hdc) {
-    RECT clientRect;
-    HWND hwnd = WindowFromDC(hdc);
-    GetClientRect(hwnd, &clientRect);
-
-    int width = clientRect.right - clientRect.left;
-    int height = clientRect.bottom - clientRect.top;
-
-    HDC memDC = CreateCompatibleDC(hdc);
-    HBITMAP memBitmap = CreateCompatibleBitmap(hdc, width, height);
-    HBITMAP oldBitmap = SelectObject(memDC, memBitmap);
-
-    HBRUSH bgBrush = CreateSolidBrush(RGB(255, 255, 255));
-    FillRect(memDC, &clientRect, bgBrush);
-    DeleteObject(bgBrush);
-
-    int visHeight = (height - 40) / 2;
-
-    HFONT hOldFontMem = NULL;
-    if (hFont) {
-        hOldFontMem = SelectObject(memDC, hFont);
-    }
-
-    DrawSingleVisualizer(memDC, 0, 0, width, visHeight, "Левый канал", 0);
-    DrawSingleVisualizer(memDC, 0, visHeight + 10, width, visHeight, "Правый канал", 1);
-
-    if (hOldFontMem) {
-        SelectObject(memDC, hOldFontMem);
-    }
-
-    BitBlt(hdc, 0, 0, width, height, memDC, 0, 0, SRCCOPY);
-
-    SelectObject(memDC, oldBitmap);
-    DeleteObject(memBitmap);
-    DeleteDC(memDC);
-}
-
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam){
     switch (message)
     {
@@ -346,13 +262,19 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam){
             return 0;
         }
         case WM_CREATE: {
+            DragAcceptFiles(hWnd, TRUE);
             InitializeArrays(BANDS);
             CreateMyFont(12);
-            SetSystemFonts(hFont);
             return 0;
         }
         case WM_COMMAND: {
             switch (LOWORD(wParam)) {
+                case ID_OPEN_FILE_FROM_CMD: {
+                    WCHAR* filename = (WCHAR*)lParam;
+                    LoadFile(hWnd, filename);
+                    break;
+
+                }
                 case ID_OPEN_FILE: {
                     OPENFILENAME ofn = { 0 };
                     WCHAR filename[MAX_PATH] = { 0 };
@@ -365,9 +287,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam){
                     ofn.Flags = OFN_FILEMUSTEXIST;
 
                     if (GetOpenFileName(&ofn)) {
-                        if (LoadAudioFile(filename)) {
-                            StartPlayback();
-                        }
+                        LoadFile(hWnd, filename);
                     }
                     break;
                 }
@@ -412,6 +332,28 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam){
             UpdateStatusBarParts(hStatusBar);
             break;
         }
+        case WM_DROPFILES: {
+            HDROP hDrop = (HDROP)wParam;
+            WCHAR filename[MAX_PATH];
+
+            UINT fileCount = DragQueryFileW(hDrop, 0xFFFFFFFF, NULL, 0);
+
+            if (fileCount > 0) {
+                DragQueryFileW(hDrop, 0, filename, MAX_PATH);
+
+                WCHAR* ext = wcsrchr(filename, L'.');
+                if (ext && _wcsicmp(ext, L".wav") == 0) { 
+                    LoadFile(hWnd, filename);
+                }
+                else {
+                    MessageBoxW(hWnd, L"Поддерживаются только WAV файлы (.wav)",
+                        L"Ошибка", MB_OK | MB_ICONERROR);
+                }
+            }
+
+            DragFinish(hDrop);
+            break;
+        }
         case WM_CLOSE:
         case WM_DESTROY: {
             CleanupAudio();
@@ -422,6 +364,12 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam){
             free(targetHeightsLeft);
             free(targetHeightsRight);
             free(bandBounds);
+
+            DeleteObject(hFont);
+
+            CreateOrUpdateParam(hCurrUser, path, paramBands, BANDS);
+            CreateOrUpdateParam(hCurrUser, path, paramWidth, windowWidth);
+            CreateOrUpdateParam(hCurrUser, path, paramHeight, windowHeight);
 
             PostQuitMessage(0);
             break;

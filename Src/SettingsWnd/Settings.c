@@ -83,7 +83,7 @@ void CreateControls(HWND hwnd) {
     InitCommonControlsEx(&icex);
 
     hEdit = CreateWindow(L"EDIT", NULL,
-        WS_CHILD | WS_VISIBLE | WS_BORDER | ES_NUMBER,
+        WS_CHILD | WS_VISIBLE | WS_BORDER | ES_NUMBER | ES_READONLY,
         10, 40, 200, 25,
         hwnd, (HMENU)IDC_EDIT, NULL, NULL);
     if (hFont && hEdit) {

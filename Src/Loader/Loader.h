@@ -1,7 +1,8 @@
 #pragma once
 #include <windows.h>
 
-BOOL LoadAudioFile(LPCWSTR filename);
+void LoadFile(HWND hWnd, LPCWSTR filename);
+BOOL LoadDataFromFile(LPCWSTR filename);
 void StartPlayback(void);
 void StopPlayback(void);
 void CleanupAudio(void);

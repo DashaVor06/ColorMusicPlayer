@@ -6,10 +6,11 @@
 #define ID_STOP        1003
 #define ID_EXIT        1004
 #define ID_SETTINGS    1005
+#define ID_OPEN_FILE_FROM_CMD 1006
 
-#define IDC_SPIN       1006
-#define IDC_EDIT       1007
-#define IDC_BUTTON_OK  1008
+#define IDC_SPIN       1007
+#define IDC_EDIT       1008
+#define IDC_BUTTON_OK  1009
 
 #define BUFFER_SIZE 4096
 #define FFT_SIZE 2048
@@ -60,6 +61,16 @@ extern float maxEnergy;
 extern float rms;
 extern float pickAmplitude;
 
+extern WCHAR strFileName[MAX_PATH];
+
+extern HKEY hCurrUser;
+extern const wchar_t* path;
+
+//params
+extern const wchar_t* paramBands;
+extern const wchar_t* paramWidth;
+extern const wchar_t* paramHeight;
+
 typedef struct {
     float real;
     float imag;
@@ -72,5 +83,9 @@ typedef struct {
     WORD bitsPerSample;
     WORD channels;
 } AudioProcessData;
+
+typedef struct { 
+    unsigned char r, g, b; 
+} RGB;
 
 void InitializeArrays(int size);
