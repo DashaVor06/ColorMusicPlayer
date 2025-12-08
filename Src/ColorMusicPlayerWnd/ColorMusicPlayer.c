@@ -41,6 +41,17 @@
     }
 }*/
 
+HICON LoadIconToApp()
+{
+    wchar_t iconPath[MAX_PATH];
+    GetModuleFileName(NULL, iconPath, MAX_PATH);
+    wchar_t* lastSlash = wcsrchr(iconPath, L'\\');
+    if (lastSlash) lastSlash[1] = 0;
+    wcscat_s(iconPath, MAX_PATH, L"ColorMusicPlayer.ico");
+
+    return (HICON)LoadImage(NULL, iconPath, IMAGE_ICON, 32, 32, LR_LOADFROMFILE);
+}
+
 int APIENTRY WinMain(HINSTANCE hInstance,
     HINSTANCE hPrevInstance,
     LPSTR    lpCmdLine,
@@ -86,8 +97,11 @@ int APIENTRY WinMain(HINSTANCE hInstance,
     wcex.cbClsExtra = 0;
     wcex.cbWndExtra = 0;
     wcex.hInstance = hInstance;
-    wcex.hIcon = LoadIcon(NULL, IDI_APPLICATION);
-    wcex.hIconSm = LoadIcon(NULL, IDI_APPLICATION);
+
+    HICON hIcon = LoadIconToApp();
+    wcex.hIcon = hIcon;
+    wcex.hIconSm = hIcon;
+
     wcex.hCursor = LoadCursor(NULL, IDC_ARROW);
     wcex.hbrBackground = (HBRUSH)GetStockObject(WHITE_BRUSH);
     wcex.lpszMenuName = NULL;
