@@ -82,26 +82,81 @@ void CreateControls(HWND hwnd) {
     icex.dwICC = ICC_UPDOWN_CLASS;
     InitCommonControlsEx(&icex);
 
-    hEdit = CreateWindow(L"EDIT", NULL,
-        WS_CHILD | WS_VISIBLE | WS_BORDER | ES_NUMBER | ES_READONLY,
-        10, 40, 200, 25,
-        hwnd, (HMENU)IDC_EDIT, NULL, NULL);
-    if (hFont && hEdit) {
-        SendMessage(hEdit, WM_SETFONT, (WPARAM)hFont, TRUE);
+    HWND hStaticBars = CreateWindow(L"STATIC", L"Количество столбцов",
+        WS_CHILD | WS_VISIBLE | SS_LEFT,
+        10, 10, 220, 25,
+        hwnd, (HMENU)IDC_STATIC_BARS, NULL, NULL
+    );
+    if (hFont && hStaticBars) {
+        SendMessage(hStaticBars, WM_SETFONT, (WPARAM)hFont, TRUE);
     }
 
-    hSpin = CreateWindow(UPDOWN_CLASS, NULL,
-        WS_CHILD | WS_VISIBLE | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_SETBUDDYINT,
-        210, 40, 20, 25,
-        hwnd, (HMENU)IDC_SPIN, NULL, NULL);
+    hEditBars = CreateWindow(L"EDIT", NULL,
+        WS_CHILD | WS_VISIBLE | WS_BORDER | ES_NUMBER | ES_READONLY,
+        10, 40, 220, 25,
+        hwnd, (HMENU)IDC_EDIT_BARS, NULL, NULL);
+    if (hFont && hEditBars) {
+        SendMessage(hEditBars, WM_SETFONT, (WPARAM)hFont, TRUE);
+    }
 
-    SendMessage(hSpin, UDM_SETBUDDY, (WPARAM)hEdit, 0);
-    SendMessage(hSpin, UDM_SETRANGE32, MIN_BANDS, MAX_BANDS);
-    SendMessage(hSpin, UDM_SETPOS32, 0, BANDS);
+    hSpinBars = CreateWindow(UPDOWN_CLASS, NULL,
+        WS_CHILD | WS_VISIBLE | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_SETBUDDYINT,
+        220, 40, 20, 25,
+        hwnd, (HMENU)IDC_SPIN_BARS, NULL, NULL);
+
+    SendMessage(hSpinBars, UDM_SETBUDDY, (WPARAM)hEditBars, 0);
+    SendMessage(hSpinBars, UDM_SETRANGE32, MIN_BANDS, MAX_BANDS);
+    SendMessage(hSpinBars, UDM_SETPOS32, 0, BANDS);
+
+    HWND hStaticSpacing = CreateWindow(L"STATIC", L"Расстояние между столбцами",
+        WS_CHILD | WS_VISIBLE | SS_LEFT,
+        10, 70, 220, 25,
+        hwnd, (HMENU)IDC_STATIC_SPACING, NULL, NULL
+    );
+    if (hFont && hStaticSpacing) {
+        SendMessage(hStaticSpacing, WM_SETFONT, (WPARAM)hFont, TRUE);
+    }
+
+    hEditSpacing = CreateWindow(L"EDIT", NULL,
+        WS_CHILD | WS_VISIBLE | WS_BORDER | ES_NUMBER | ES_READONLY,
+        10, 100, 220, 25,
+        hwnd, (HMENU)IDC_EDIT_SPACING, NULL, NULL);
+    if (hFont && hEditSpacing) {
+        SendMessage(hEditSpacing, WM_SETFONT, (WPARAM)hFont, TRUE);
+    }
+
+    hSpinSpacing = CreateWindow(UPDOWN_CLASS, NULL,
+        WS_CHILD | WS_VISIBLE | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_SETBUDDYINT,
+        220, 100, 20, 25,
+        hwnd, (HMENU)IDC_SPIN_SPACING, NULL, NULL);
+
+    SendMessage(hSpinSpacing, UDM_SETBUDDY, (WPARAM)hEditSpacing, 0);
+    SendMessage(hSpinSpacing, UDM_SETRANGE32, MIN_SPACING, MAX_SPACING);
+    SendMessage(hSpinSpacing, UDM_SETPOS32, 0, BAR_SPACING);
+
+    hCheckHideLabels = CreateWindow(L"BUTTON", L"Скрыть надписи",
+        WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+        10, 130, 220, 25,
+        hwnd, (HMENU)IDC_CHECK_HIDE_LABELS, NULL, NULL);
+    if (hFont && hCheckHideLabels) {
+        SendMessage(hCheckHideLabels, WM_SETFONT, (WPARAM)hFont, TRUE);
+    }
+    SendMessage(hCheckHideLabels, BM_SETCHECK,
+        (HIDE) ? BST_CHECKED : BST_UNCHECKED, 0);
+  
+    hCheckFromCenter = CreateWindow(L"BUTTON", L"Столбцы из центра",
+        WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+        10, 160, 220, 25,
+        hwnd, (HMENU)IDC_CHECK_FROM_CENTER, NULL, NULL);
+    if (hFont && hCheckFromCenter) {
+        SendMessage(hCheckFromCenter, WM_SETFONT, (WPARAM)hFont, TRUE);
+    }
+    SendMessage(hCheckFromCenter, BM_SETCHECK,
+        (CENTER) ? BST_CHECKED : BST_UNCHECKED, 0);
 
     HWND hButton = CreateWindow(L"BUTTON", L"Применить",
         WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-        10, 100, 200, 25,
+        10, 190, 220, 25,
         hwnd, (HMENU)IDC_BUTTON_OK, NULL, NULL);
     if (hFont && hButton) {
         SendMessage(hButton, WM_SETFONT, (WPARAM)hFont, TRUE);
@@ -113,11 +168,17 @@ LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case WM_COMMAND: {
             switch (LOWORD(wParam)) {
                 case IDC_BUTTON_OK: {
-                    int NEW_BANDS = (DWORD)SendMessage(hSpin, UDM_GETPOS32, 0, 0);
+                    int NEW_BANDS = (DWORD)SendMessage(hSpinBars, UDM_GETPOS32, 0, 0);
                     if (NEW_BANDS != BANDS) {
                         BANDS = NEW_BANDS;
                         InitializeArrays(BANDS);
                     }
+                    int NEW_SPACING = (DWORD)SendMessage(hSpinSpacing, UDM_GETPOS32, 0, 0);
+                    if (NEW_SPACING != BAR_SPACING) {
+                        BAR_SPACING = NEW_SPACING;
+                    }
+                    HIDE = (SendMessage(hCheckHideLabels, BM_GETCHECK, 0, 0) == BST_CHECKED) ? 1 : 0;
+                    CENTER = (SendMessage(hCheckFromCenter, BM_GETCHECK, 0, 0) == BST_CHECKED) ? 1 : 0;
                     DestroyWindow(hwnd);
                     return 0;
                 }
@@ -128,31 +189,6 @@ LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 }      
             }
             break;
-        }
-        case WM_PAINT: {
-            PAINTSTRUCT ps;
-            HDC hdc = BeginPaint(hwnd, &ps);
-
-            HFONT hOldFont = NULL;
-            if (hFont) {
-                hOldFont = SelectObject(hdc, hFont);
-            }
-
-            SetTextColor(hdc, RGB(0, 0, 0));
-            SetBkMode(hdc, TRANSPARENT);
-
-            char text[] = "Количество полос";
-            RECT rect = { 10, 10, 200, 25 };
-            DrawTextA(hdc, text, -1, &rect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-
-            if (hOldFont) {
-                SelectObject(hdc, hOldFont);
-            }
-
-            ReleaseDC(hwnd, hdc);
-
-            EndPaint(hwnd, &ps);
-            return 0;   
         }
         case WM_CLOSE: {
             DestroyWindow(hwnd);

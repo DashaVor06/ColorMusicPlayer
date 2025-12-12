@@ -22,25 +22,6 @@
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "shlwapi.lib")
 
-/*void SetSystemFonts(HFONT hFont) {
-    LOGFONT lf;
-    if (!GetObject(hFont, sizeof(LOGFONT), &lf)) {
-        return;
-    }
-
-    NONCLIENTMETRICS ncm = { 0 };
-    ncm.cbSize = sizeof(NONCLIENTMETRICS);
-
-    if (SystemParametersInfo(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0)) {
-        ncm.lfMenuFont = lf;
-        ncm.lfCaptionFont = lf;
-        ncm.lfMessageFont = lf;
-
-        SystemParametersInfo(SPI_SETNONCLIENTMETRICS, sizeof(ncm), &ncm,
-            SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-    }
-}*/
-
 HICON LoadIconToApp()
 {
     wchar_t iconPath[MAX_PATH];
@@ -76,16 +57,7 @@ int APIENTRY WinMain(HINSTANCE hInstance,
         }
     }
 
-    DWORD temp = 0;
-    if (GetParamFromRegistry(hCurrUser, path, paramBands, &temp)) {
-        BANDS = (int)temp;
-    }
-    if (GetParamFromRegistry(hCurrUser, path, paramWidth, &temp)) {
-        windowWidth = (int)temp;
-    }
-    if (GetParamFromRegistry(hCurrUser, path, paramHeight, &temp)) {
-        windowHeight = (int)temp;
-    }
+    GetParams();
 
     WNDCLASSEX wcex;
     HWND hwnd;
@@ -113,17 +85,6 @@ int APIENTRY WinMain(HINSTANCE hInstance,
         return 0;
     }
 
-    ACCEL accelTable[] = {
-        {FVIRTKEY | FCONTROL , 'Q', 1},
-    };
-    hAccel = CreateAcceleratorTable(accelTable, sizeof(accelTable) / sizeof(ACCEL));
-
-    int screenWidth = GetSystemMetrics(SM_CXSCREEN);
-    int screenHeight = GetSystemMetrics(SM_CYSCREEN);
-
-    int x = (screenWidth - windowWidth) / 2;
-    int y = (screenHeight - windowHeight) / 2;
-
     WCHAR windowTitle[256];
     if (strFileName[0]) {
         WCHAR* fileName = wcsrchr(strFileName, L'\\');
@@ -137,6 +98,12 @@ int APIENTRY WinMain(HINSTANCE hInstance,
         wcscpy_s(windowTitle, 256, L"Цветомузыкальный плеер");
     }
 
+    int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+    int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+
+    int x = (screenWidth - windowWidth) / 2;
+    int y = (screenHeight - windowHeight) / 2;
+
     hwnd = CreateWindow(
         L"ColorMusicPlayer",
         windowTitle,
@@ -149,12 +116,10 @@ int APIENTRY WinMain(HINSTANCE hInstance,
         NULL
     );
 
-    SendMessage(hwnd, WM_SETFONT, (WPARAM)hFont, MAKELPARAM(TRUE, 0));
     if (strFileName[0]) {
         PostMessage(hwnd, WM_COMMAND, MAKEWPARAM(ID_OPEN_FILE_FROM_CMD, 0), (LPARAM)strFileName);
     }
    
-
     CreateMainMenu(hwnd, hFont);
     hStatusBar = CreateStatusBar(hwnd, hFont);
 
@@ -167,10 +132,8 @@ int APIENTRY WinMain(HINSTANCE hInstance,
 
     while (GetMessage(&msg, NULL, 0, 0))
     {
-        if (!TranslateAccelerator(hwnd, hAccel, &msg)) {
-            TranslateMessage(&msg);
-            DispatchMessage(&msg);
-        }
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
     }
 
     return (int)msg.wParam;
@@ -184,6 +147,7 @@ void CreateMainMenu(HWND hwnd, HFONT hFont) {
     AppendMenu(hFileMenu, MF_STRING, ID_OPEN_FILE, L"&Открыть...");
     AppendMenu(hFileMenu, MF_SEPARATOR, 0, NULL);
     AppendMenu(hFileMenu, MF_STRING, ID_PLAY, L"&Воспроизвести");
+    AppendMenu(hFileMenu, MF_STRING, ID_CONTINUE, L"&Продолжить");
     AppendMenu(hFileMenu, MF_STRING, ID_STOP, L"&Остановить");
 
     AppendMenu(hMenuBar, MF_POPUP, (UINT_PTR)hFileMenu, L"&Файл");
@@ -275,6 +239,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam){
             mmi->ptMinTrackSize.y = MIN_HEIGHT;
             return 0;
         }
+        case WM_UPDATE_STATUS_BAR: {
+            ChangeStatusBarValues(channels, sampleRate, bitsPerSample, pickAmplitude, rms);
+            break;
+        }
         case WM_CREATE: {
             DragAcceptFiles(hWnd, TRUE);
             InitializeArrays(BANDS);
@@ -287,7 +255,6 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam){
                     WCHAR* filename = (WCHAR*)lParam;
                     LoadFile(hWnd, filename);
                     break;
-
                 }
                 case ID_OPEN_FILE: {
                     OPENFILENAME ofn = { 0 };
@@ -313,6 +280,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam){
                 case ID_STOP: {
                     if (isPlaying)
                         StopPlayback();
+                    break;
+                }
+                case ID_CONTINUE: {
+                    if (!isPlaying)
+                        ContinuePlayback();
                     break;
                 }
                 case ID_SETTINGS: {
@@ -381,9 +353,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam){
 
             DeleteObject(hFont);
 
-            CreateOrUpdateParam(hCurrUser, path, paramBands, BANDS);
-            CreateOrUpdateParam(hCurrUser, path, paramWidth, windowWidth);
-            CreateOrUpdateParam(hCurrUser, path, paramHeight, windowHeight);
+            SetParams();
 
             PostQuitMessage(0);
             break;

@@ -1,11 +1,43 @@
 #include "Registry.h"
+#include "../Data/Data.h"
 
-BOOL CreateOrUpdateParam(HKEY hKeyGlobal, const wchar_t* path, const wchar_t* paramName, int paramValue) {
+void GetParams() {
+    DWORD temp = 0;
+    if (GetParamFromRegistry(hCurrUser, path, paramBands, &temp)) {
+        BANDS = (int)temp;
+    }
+    if (GetParamFromRegistry(hCurrUser, path, paramSpacing, &temp)) {
+        BAR_SPACING = (int)temp;
+    }
+    if (GetParamFromRegistry(hCurrUser, path, paramWidth, &temp)) {
+        windowWidth = (int)temp;
+    }
+    if (GetParamFromRegistry(hCurrUser, path, paramHeight, &temp)) {
+        windowHeight = (int)temp;
+    }
+    if (GetParamFromRegistry(hCurrUser, path, paramHide, &temp)) {
+        HIDE = (int)temp;
+    }
+    if (GetParamFromRegistry(hCurrUser, path, paramCenter, &temp)) {
+        CENTER = (int)temp;
+    }
+}
+
+void SetParams() {
+    CreateOrUpdateParamInRegistry(hCurrUser, path, paramBands, BANDS);
+    CreateOrUpdateParamInRegistry(hCurrUser, path, paramSpacing, BAR_SPACING);
+    CreateOrUpdateParamInRegistry(hCurrUser, path, paramWidth, windowWidth);
+    CreateOrUpdateParamInRegistry(hCurrUser, path, paramHeight, windowHeight);
+    CreateOrUpdateParamInRegistry(hCurrUser, path, paramHide, HIDE);
+    CreateOrUpdateParamInRegistry(hCurrUser, path, paramCenter, CENTER);
+}
+
+BOOL CreateOrUpdateParamInRegistry(HKEY hKeyGlobal, const wchar_t* path, const wchar_t* paramName, int paramValue) {
     BOOL result = FALSE;
     DWORD dwDisposition;
     HKEY hKeyLocal;
 
-    LONG lResult = RegCreateKeyEx(
+    LONG lResult = RegCreateKeyExW(
         hKeyGlobal,
         path,
         0,
@@ -20,7 +52,7 @@ BOOL CreateOrUpdateParam(HKEY hKeyGlobal, const wchar_t* path, const wchar_t* pa
     if (lResult == ERROR_SUCCESS) {
         DWORD dwValue = (DWORD)paramValue;
 
-        if (RegSetValueEx(
+        if (RegSetValueExW(
             hKeyLocal,
             paramName,
             0,
@@ -38,6 +70,7 @@ BOOL CreateOrUpdateParam(HKEY hKeyGlobal, const wchar_t* path, const wchar_t* pa
 }
 
 BOOL GetParamFromRegistry(HKEY hKeyGlobal, const wchar_t* path, const wchar_t* paramName, DWORD* paramValue) {
+    BOOL Result = FALSE;
     HKEY hKeyLocal = NULL;
     DWORD dwType = 0;
     DWORD dwSize = sizeof(DWORD);
@@ -50,28 +83,22 @@ BOOL GetParamFromRegistry(HKEY hKeyGlobal, const wchar_t* path, const wchar_t* p
         &hKeyLocal
     );
 
-    if (lResult != ERROR_SUCCESS) {
-        return FALSE;
+    if (lResult == ERROR_SUCCESS) {
+        lResult = RegQueryValueExW(
+            hKeyLocal,
+            paramName,
+            NULL,
+            &dwType,
+            (LPBYTE)paramValue,
+            &dwSize
+        );
+
+        RegCloseKey(hKeyLocal);
+
+        if (lResult == ERROR_SUCCESS && dwType == REG_DWORD) {
+            Result = TRUE;
+        }
     }
 
-    lResult = RegQueryValueExW(
-        hKeyLocal,
-        paramName,
-        NULL,
-        &dwType,
-        (LPBYTE)paramValue,
-        &dwSize
-    );
-
-    RegCloseKey(hKeyLocal);
-
-    if (lResult != ERROR_SUCCESS) {
-        return FALSE;
-    }
-
-    if (dwType != REG_DWORD) {
-        return FALSE;
-    }
-
-    return TRUE;
+    return Result;    
 }

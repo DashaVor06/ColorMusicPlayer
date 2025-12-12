@@ -6,6 +6,11 @@
 #include <stdio.h>
 #include <math.h>
 
+#pragma comment(lib, "winmm.lib")
+#include <mmsystem.h>
+#include <mmreg.h>
+
+
 float FindMaxAmplitudeInAudioData(void) {
     if (!audioData || audioDataSize == 0) {
         return 0.0f;
@@ -37,6 +42,9 @@ float FindMaxAmplitudeInAudioData(void) {
 
 void LoadFile(HWND hWnd, LPCWSTR filename) {
     if (LoadDataFromFile(filename)) {
+        AnalyzeBufferLoudness(audioData, audioDataSize, bitsPerSample, channels, &rms, &pickAmplitude, &maxEnergy);
+        SendMessage(hWnd, WM_UPDATE_STATUS_BAR, 0, 0);
+
         WCHAR title[MAX_PATH + 50];
 
         WCHAR* fileNameOnly = wcsrchr(filename, L'\\');
@@ -87,7 +95,7 @@ BOOL LoadDataFromFile(LPCWSTR filename) {
 
         DWORD chunkSize = *(DWORD*)(chunkHeader + 4);
 
-        if (*(DWORD*)(chunkHeader + 0) == 0x20746D66) { // "fmt "
+        if (*(DWORD*)(chunkHeader + 0) == 0x20746D66) {
             if (chunkSize >= 16) {
                 fread(&wfx, 1, 16, file);
                 channels = wfx.nChannels;
@@ -97,7 +105,7 @@ BOOL LoadDataFromFile(LPCWSTR filename) {
             }
             fseek(file, chunkSize - 16, SEEK_CUR);
         }
-        else if (*(DWORD*)(chunkHeader + 0) == 0x61746164) { // "data"
+        else if (*(DWORD*)(chunkHeader + 0) == 0x61746164) {
             audioDataSize = chunkSize;
             audioData = (BYTE*)malloc(audioDataSize);
             if (!audioData) {
@@ -125,13 +133,99 @@ BOOL LoadDataFromFile(LPCWSTR filename) {
         MessageBox(NULL, L"Не удалось найти аудиоданные в файле", L"Ошибка", MB_ICONERROR);
         return FALSE;
     }
-
-    AnalyzeBufferLoudness(audioData, audioDataSize, bitsPerSample, channels);
-    ChangeStatusBarValues(channels, sampleRate, bitsPerSample, pickAmplitude, rms);
-
     return TRUE;
 }
 
+DWORD WINAPI ProcessAudioThread(LPVOID param) {
+    AudioProcessData* data = (AudioProcessData*)param;
+
+    ProcessAudioBuffer(data->audioData, data->dataSize, data->sampleRate, data->bitsPerSample, data->channels);
+
+    free(data->audioData);
+    free(data);
+    return 0;
+}
+
+void ZeroInitializeBars() {
+    for (int i = 0; i < BANDS; i++) {
+        targetHeightsLeft[i] = 0;
+        targetHeightsRight[i] = 0;
+    }
+    UpdateBars();
+
+    HWND hwnd = GetActiveWindow();
+    InvalidateRect(hwnd, NULL, TRUE);
+    UpdateWindow(hwnd);
+}
+
+void CALLBACK WaveOutProc(HWAVEOUT hwo, UINT uMsg, DWORD_PTR dwInstance, DWORD_PTR dwParam1, DWORD_PTR dwParam2) {
+    if (isForcedClose) return;
+
+    if (uMsg == WOM_DONE) {
+        WAVEHDR* hdr = (WAVEHDR*)dwParam1;
+
+        waveOutUnprepareHeader(hwo, hdr, sizeof(WAVEHDR));
+
+        if (!isPlaying) {
+            return;
+        }
+
+        if (currentPosition >= audioDataSize) {
+            StopPlayback();
+            ZeroInitializeBars();
+            return;
+        }
+
+        if (hdr->dwBufferLength > 0) {
+            DWORD dataSize = hdr->dwBufferLength;
+            BYTE* audioCopy = (BYTE*)malloc(dataSize);
+            AudioProcessData* processData = (AudioProcessData*)malloc(sizeof(AudioProcessData));
+
+            if (audioCopy && processData) {
+                memcpy(audioCopy, hdr->lpData, dataSize);
+
+                processData->audioData = audioCopy;
+                processData->dataSize = dataSize;
+                processData->sampleRate = sampleRate;
+                processData->bitsPerSample = bitsPerSample;
+                processData->channels = channels;
+
+                HANDLE thread = CreateThread(NULL, 0, ProcessAudioThread, processData, 0, NULL);
+                if (thread) {
+                    CloseHandle(thread);
+                }
+            }
+            else {
+                if (audioCopy) free(audioCopy);
+                if (processData) free(processData);
+            }
+        }
+
+        int bytesPerSample = bitsPerSample / 8;
+        DWORD maxBufferSize = BUFFER_SIZE * bytesPerSample * channels;
+        DWORD bytesLeft = audioDataSize - currentPosition;
+        DWORD chunkSize = min(bytesLeft, maxBufferSize);
+
+        hdr->lpData = (LPSTR)(audioData + currentPosition);
+        hdr->dwBufferLength = chunkSize;
+        hdr->dwFlags = 0;
+
+        if (waveOutPrepareHeader(hwo, hdr, sizeof(WAVEHDR)) == MMSYSERR_NOERROR) {
+            if (waveOutWrite(hwo, hdr, sizeof(WAVEHDR)) == MMSYSERR_NOERROR) {
+                currentPosition += chunkSize;
+            }
+            else {
+                isPlaying = FALSE;
+                ZeroInitializeBars();
+            }
+        }
+        else {
+            isPlaying = FALSE;
+            ZeroInitializeBars();
+        }
+    }
+}
+ 
 void StartPlayback(void) {
     if (isPlaying){
         return;
@@ -159,10 +253,10 @@ void StartPlayback(void) {
     if (result != MMSYSERR_NOERROR) {
         MessageBox(NULL, L"Не удалось открыть аудиоустройство", L"Ошибка", MB_ICONERROR);
         return;
-    }
+    }   
 
-    currentPosition = 0;
     isPlaying = TRUE;
+    int bytesPerSample = bitsPerSample / 8;
 
     ZeroMemory(waveHeaders, sizeof(waveHeaders));
 
@@ -172,7 +266,7 @@ void StartPlayback(void) {
         }
 
         DWORD bytesLeft = audioDataSize - currentPosition;
-        DWORD chunkSize = min(bytesLeft, BUFFER_SIZE * sizeof(short) * channels);
+        DWORD chunkSize = min(bytesLeft, BUFFER_SIZE * bytesPerSample * channels);
 
         waveHeaders[i].lpData = (LPSTR)(audioData + currentPosition);
         waveHeaders[i].dwBufferLength = chunkSize;
@@ -206,23 +300,18 @@ void StartPlayback(void) {
     }
 }
 
-void StopPlayback(void) {
+void ContinuePlayback() {
+    currentPosition = tempPosition;
+    StartPlayback();
+}
+
+void StopPlayback() {
     isPlaying = FALSE;
-
-    for (int i = 0; i < BANDS; i++) {
-        targetHeightsLeft[i] = 0;
-        targetHeightsRight[i] = 0;
-    }
-    UpdateBars();
-
-    HWND hwnd = GetActiveWindow();
-    InvalidateRect(hwnd, NULL, TRUE);
-    UpdateWindow(hwnd);
-
+    tempPosition = currentPosition;
     currentPosition = 0;
 }
 
-void CleanupAudio(void) {
+void CleanupAudio() {
     isForcedClose = TRUE;
     isPlaying = FALSE;
 

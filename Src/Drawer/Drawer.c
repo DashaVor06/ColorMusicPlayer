@@ -66,17 +66,32 @@ void DrawSingleVisualizer(HDC hdc, int x, int y, int width, int height, const ch
 
             RGB rgb = GetBarColor(i, BANDS, barHeight, maxBarHeight);
             HBRUSH barBrush = CreateSolidBrush(RGB(rgb.r, rgb.g, rgb.b));
-            RECT barRect = { barX, baseY - barHeight, barX + BAR_WIDTH, baseY };
+            RECT barRect;
+
+            barRect.left = barX;
+            barRect.right = barX + BAR_WIDTH;
+
+            if (CENTER && channel == 1) {
+                barRect.top = baseY - maxBarHeight;
+                barRect.bottom = baseY - maxBarHeight + barHeight;
+            }
+            else {               
+                barRect.top = baseY - barHeight;         
+                barRect.bottom = baseY;
+            }  
+
             FillRect(hdc, &barRect, barBrush);
             DeleteObject(barBrush);
         }
 
-        char text[50];
-        FormatFrequencyRange(text, sizeof(text), bandBoundsHz[i], bandBoundsHz[i + 1]);
-        SetTextColor(hdc, RGB(0, 0, 0));
-        SetBkMode(hdc, TRANSPARENT);
-        RECT textRect = { barX, baseY + 5, barX + BAR_WIDTH, baseY + 25 };
-        DrawTextA(hdc, text, -1, &textRect, DT_CENTER);
+        if (!HIDE) {
+            char text[50];
+            FormatFrequencyRange(text, sizeof(text), bandBoundsHz[i], bandBoundsHz[i + 1]);
+            SetTextColor(hdc, RGB(0, 0, 0));
+            SetBkMode(hdc, TRANSPARENT);
+            RECT textRect = { barX, baseY + 5, barX + BAR_WIDTH, baseY + 25 };
+            DrawTextA(hdc, text, -1, &textRect, DT_CENTER);
+        }      
     }
 }
 
@@ -101,6 +116,18 @@ void DrawVisualizer(HDC hdc) {
     HFONT hOldFontMem = NULL;
     if (hFont) {
         hOldFontMem = SelectObject(memDC, hFont);
+    }
+
+    BOOL arraysAreEqual = TRUE;
+    for (int i = 0; i < BANDS; i++) {
+        if (barHeightsLeft[i] != barHeightsRight[i]) {
+            arraysAreEqual = FALSE;
+            break;
+        }
+    }
+
+    if (arraysAreEqual) {
+        OutputDebugStringA("ÂÍÈÌÀÍÈÅ: barHeightsLeft è barHeightsRight èäåíòè÷íû!\n");
     }
 
     DrawSingleVisualizer(memDC, 0, 0, width, visHeight, "Ëåâûé êàíàë", 0);
@@ -145,7 +172,7 @@ void CreateMyFont(int size) {
     );
 }
 
-RGB Hsv_to_rgb(float h, float s, float v)
+RGB HsvToRgb(float h, float s, float v)
 {
     float c = v * s;
     float x = c * (1 - fabs(fmod(h / 60.0f, 2) - 1));
@@ -170,15 +197,12 @@ RGB Hsv_to_rgb(float h, float s, float v)
 
 RGB GetBarColor(int bandIndex, int bandCount, float energy, float maxEnergy)
 {
-    float H = (float)bandIndex / (bandCount - 1) * 360.0f;
+    float H = (float)bandIndex / bandCount * 360.0f;
 
     float S = 1.0f;
 
-    float v_raw = energy / maxEnergy;
-    if (v_raw < 0) v_raw = 0;
-    if (v_raw > 1) v_raw = 1;
+    float Vtemp = energy / maxEnergy;
+    float V = 0.3f + Vtemp * 0.7f;
 
-    float V = 0.3f + v_raw * 0.7f;
-
-    return Hsv_to_rgb(H, S, V);
+    return HsvToRgb(H, S, V);
 }

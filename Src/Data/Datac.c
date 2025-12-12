@@ -2,9 +2,10 @@
 #include <math.h>
 
 int BANDS = 10;
-
+int BAR_SPACING = 5;
+int HIDE = 0;
+int CENTER = 0;
 int BAR_WIDTH = 50;
-int BAR_SPACING = 20;
 int maxBarHeight = 300;
 
 int* barHeightsLeft = NULL;
@@ -22,17 +23,18 @@ WAVEHDR waveHeaders[2];
 BYTE* audioData = NULL;
 DWORD audioDataSize = 0;
 DWORD currentPosition = 0;
+DWORD tempPosition = 0;
 DWORD sampleRate = 44100;
 WORD bitsPerSample = 16;
 WORD channels = 2;
 
 HACCEL hAccel = NULL;
 int windowWidth = 1060, windowHeight = 860;
-int settingsWindowWidth = 240, settingsWindowHeight = 200;
+int settingsWindowWidth = 260, settingsWindowHeight = 280;
 HWND hStatusBar;
 
-HWND hEdit, hSpin;
-HFONT hFont;
+HWND hEditBars, hEditSpacing, hSpinBars, hSpinSpacing;
+HFONT hFont, hCheckHideLabels, hCheckFromCenter;;
 
 BOOL isPlaying = FALSE;
 BOOL isForcedClose = FALSE;
@@ -47,8 +49,11 @@ const wchar_t* path = L"SOFTWARE\\ColorMusicPlayer";
 
 //params
 const wchar_t* paramBands = L"Bars";
-extern const wchar_t* paramWidth = L"Width";
-extern const wchar_t* paramHeight = L"Height";
+const wchar_t* paramSpacing = L"Spacing";
+const wchar_t* paramWidth = L"Width";
+const wchar_t* paramHeight = L"Height";
+const wchar_t* paramHide = L"Hide";
+const wchar_t* paramCenter = L"Center";
 
 void InitializeArrays(int size) {
     free(barHeightsLeft);
